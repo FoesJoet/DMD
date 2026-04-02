@@ -1,0 +1,4 @@
+2026-03-15 21:02:30,899 - MMSA [INFO] - train samples: (1284,)
+2026-03-15 21:02:31,029 - MMSA [INFO] - valid samples: (229,)
+2026-03-15 21:02:31,173 - MMSA [INFO] - test samples: (686,)
+2026-03-15 21:02:34,621 - MMSA [INFO] - TEST-(dmd) >>  Acc_2: 0.4223  F1_score: 0.2507  Acc_7: 0.1749  MAE: 1.6996  Loss: 1.6993 

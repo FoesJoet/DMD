@@ -13,6 +13,7 @@ class MMDataset(Dataset):
         DATASET_MAP = {
             'mosi': self.__init_mosi,
             'mosei': self.__init_mosei,
+            'multi-semer': self.__init_multi_semer
         }
         DATASET_MAP[args['dataset_name']]()
 
@@ -97,6 +98,63 @@ class MMDataset(Dataset):
         self.text = do_truncate(self.text, text_length)
         self.audio = do_truncate(self.audio, audio_length)
 
+    def __init_multi_semer(self):
+        """Initialize multi-semer dataset"""
+        # Load your custom dataset
+        with open(self.args['featurePath'], 'rb') as f:
+            data = pickle.load(f)
+
+        if 'use_bert' in self.args and self.args['use_bert']:
+            self.text = data[self.mode]['text_bert'].astype(np.float32)  # BERT feature
+        else:
+            self.text = data[self.mode]['text'].astype(np.float32)  # GLOVE feature
+
+        self.vision = data[self.mode]['vision'].astype(np.float32)
+        self.audio = data[self.mode]['audio'].astype(np.float32)
+        self.raw_text = data[self.mode]['raw_text']
+        self.ids = data[self.mode]['id']
+
+        # Set labels (assuming classification)
+        self.labels = {
+            'M': data[self.mode]['classification_labels'].astype(np.float32)
+        }
+
+        # Update feature dimensions based on actual data (移除文本维度)
+        self.args['feature_dims'][0] = self.audio.shape[2]  # audio dimension
+        self.args['feature_dims'][1] = self.vision.shape[2]  # vision dimension
+
+        # Handle external features if specified
+        if self.args['feature_T'] != "":
+            with open(self.args['feature_T'], 'rb') as f:
+                data_T = pickle.load(f)
+            if 'use_bert' in self.args and self.args['use_bert']:
+                self.text = data_T[self.mode]['text_bert'].astype(np.float32)
+                self.args['feature_dims'][0] = 768
+            else:
+                self.text = data_T[self.mode]['text'].astype(np.float32)
+                self.args['feature_dims'][0] = self.text.shape[2]
+
+        if self.args['feature_A'] != "":
+            with open(self.args['feature_A'], 'rb') as f:
+                data_A = pickle.load(f)
+            self.audio = data_A[self.mode]['audio'].astype(np.float32)
+            self.args['feature_dims'][1] = self.audio.shape[2]
+
+        if self.args['feature_V'] != "":
+            with open(self.args['feature_V'], 'rb') as f:
+                data_V = pickle.load(f)
+            self.vision = data_V[self.mode]['vision'].astype(np.float32)
+            self.args['feature_dims'][2] = self.vision.shape[2]
+
+        # Apply truncation if seq_lens is specified
+        if 'seq_lens' in self.args:
+            self.__truncate()
+
+        # Set sequence lengths if not aligned
+        if not self.args['need_data_aligned']:
+            self.audio_lengths = data[self.mode]['audio_lengths']
+            self.vision_lengths = data[self.mode]['vision_lengths']
+
     def __normalize(self):
         self.vision = np.transpose(self.vision, (1, 0, 2))
         self.audio = np.transpose(self.audio, (1, 0, 2))
@@ -151,7 +209,7 @@ def MMDataLoader(args, num_workers):
         ds: DataLoader(datasets[ds],
                        batch_size=args['batch_size'],
                        num_workers=num_workers,
-                       shuffle=True)
+                       shuffle=True) 
         for ds in datasets.keys()
     }
     

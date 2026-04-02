@@ -61,7 +61,13 @@ class TransformerEncoder(nn.Module):
         # embed tokens and positions
         x = self.embed_scale * x_in
         if self.embed_positions is not None:
-            x += self.embed_positions(x_in.transpose(0, 1)[:, :, 0]).transpose(0, 1)   # Add positional embedding
+            # 创建正确的位置编码输入
+            batch_size = x_in.size(1)
+            seq_len = x_in.size(0)
+            positions = torch.arange(seq_len).unsqueeze(0).expand(batch_size, seq_len).to(x_in.device)
+            pos_embed = self.embed_positions(positions)
+
+            x += pos_embed.transpose(0, 1)   # Add positional embedding
         x = F.dropout(x, p=self.dropout, training=self.training)
 
         if x_in_k is not None and x_in_v is not None:
@@ -69,8 +75,19 @@ class TransformerEncoder(nn.Module):
             x_k = self.embed_scale * x_in_k
             x_v = self.embed_scale * x_in_v
             if self.embed_positions is not None:
-                x_k += self.embed_positions(x_in_k.transpose(0, 1)[:, :, 0]).transpose(0, 1)   # Add positional embedding
-                x_v += self.embed_positions(x_in_v.transpose(0, 1)[:, :, 0]).transpose(0, 1)   # Add positional embedding
+                # 为key添加位置编码
+                batch_size_k = x_in_k.size(1)
+                seq_len_k = x_in_k.size(0)
+                positions_k = torch.arange(seq_len_k).unsqueeze(0).expand(batch_size_k, seq_len_k).to(x_in_k.device)
+                pos_embed_k = self.embed_positions(positions_k)
+                x_k += pos_embed_k.transpose(0, 1)
+
+                # 为value添加位置编码
+                batch_size_v = x_in_v.size(1)
+                seq_len_v = x_in_v.size(0)
+                positions_v = torch.arange(seq_len_v).unsqueeze(0).expand(batch_size_v, seq_len_v).to(x_in_v.device)
+                pos_embed_v = self.embed_positions(positions_v)
+                x_v += pos_embed_v.transpose(0, 1)
             x_k = F.dropout(x_k, p=self.dropout, training=self.training)
             x_v = F.dropout(x_v, p=self.dropout, training=self.training)
         

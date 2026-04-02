@@ -1,6 +1,6 @@
 import numpy as np
 from sklearn.metrics import accuracy_score, f1_score
-
+import torch
 __all__ = ['MetricsTop']
 
 class MetricsTop():
@@ -9,11 +9,13 @@ class MetricsTop():
             self.metrics_dict = {
                 'MOSI': self.__eval_mosi_regression,
                 'MOSEI': self.__eval_mosei_regression,
+                'MULTI-SEMER': self.__eval_mosei_regression,  # 使用MOSEI的评估方法
             }
         else:
             self.metrics_dict = {
                 'MOSI': self.__eval_mosi_classification,
                 'MOSEI': self.__eval_mosei_classification,
+                'MULTI-SEMER': self.__eval_mosei_classification,  # 使用MOSEI的评估方法
             }
 
     def __eval_mosi_classification(self, y_pred, y_true):
@@ -27,13 +29,15 @@ class MetricsTop():
         y_pred = y_pred.cpu().detach().numpy()
         y_true = y_true.cpu().detach().numpy()
         # three classes
+        # 直接使用argmax，因为y_pred已经是logits
         y_pred_3 = np.argmax(y_pred, axis=1)
         Mult_acc_3 = accuracy_score(y_pred_3, y_true)
         F1_score_3 = f1_score(y_true, y_pred_3, average='weighted')
-        # two classes 
-        y_pred = np.array([[v[0], v[2]] for v in y_pred])
+        F1_score_Macro = f1_score(y_true, y_pred_3, average='macro')
+        # two classes
+        y_pred_2d = np.array([[v[0], v[2]] for v in y_pred])
         # with 0 (<= 0 or > 0)
-        y_pred_2 = np.argmax(y_pred, axis=1)
+        y_pred_2 = np.argmax(y_pred_2d, axis=1)
         y_true_2 = []
         for v in y_true:
             y_true_2.append(0 if v <= 1 else 1)
@@ -42,8 +46,8 @@ class MetricsTop():
         Has0_F1_score = f1_score(y_true_2, y_pred_2, average='weighted')
         # without 0 (< 0 or > 0)
         non_zeros = np.array([i for i, e in enumerate(y_true) if e != 1])
-        y_pred_2 = y_pred[non_zeros]
-        y_pred_2 = np.argmax(y_pred_2, axis=1)
+        y_pred_2d_nonzero = y_pred_2d[non_zeros]
+        y_pred_2 = np.argmax(y_pred_2d_nonzero, axis=1)
         y_true_2 = y_true[non_zeros]
         Non0_acc_2 = accuracy_score(y_pred_2, y_true_2)
         Non0_F1_score = f1_score(y_true_2, y_pred_2, average='weighted')
@@ -54,7 +58,8 @@ class MetricsTop():
             "Non0_acc_2":  round(Non0_acc_2, 4),
             "Non0_F1_score": round(Non0_F1_score, 4),
             "Acc_3": round(Mult_acc_3, 4),
-            "F1_score_3": round(F1_score_3, 4)
+            "F1_score_3": round(F1_score_3, 4),
+            "F1_score_Macro": round(F1_score_Macro, 4)
         }
         return eval_results
     
@@ -74,7 +79,6 @@ class MetricsTop():
     def __eval_mosei_regression(self, y_pred, y_true, exclude_zero=False):
         test_preds = y_pred.view(-1).cpu().detach().numpy()
         test_truth = y_true.view(-1).cpu().detach().numpy()
-
         test_preds_a7 = np.clip(test_preds, a_min=-3., a_max=3.)
         test_truth_a7 = np.clip(test_truth, a_min=-3., a_max=3.)
         test_preds_a5 = np.clip(test_preds, a_min=-2., a_max=2.)
